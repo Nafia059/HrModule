@@ -1,0 +1,108 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Employee {
+  id            String   @id @default(cuid())
+  employeeId    String   @unique
+  fullName      String
+  fatherName    String?
+  cnic          String?
+  designation   String
+  department    String   @default("Teaching Staff")
+  employmentType String  @default("permanent")
+  skillLevel    String?
+  gender        String?
+  mobile        String?
+  email         String?
+  joiningDate   DateTime?
+  bankName      String?
+  bankAccount   String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  salaryConfig  SalaryConfig?
+  salaryRecords SalaryRecord[]
+}
+
+model SalaryConfig {
+  id              String   @id @default(cuid())
+  employeeId      String   @unique
+  employee        Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  basicSalary     Float
+  perDaySalary    Float
+  workingDaysPerMonth Int  @default(26)
+  houseAllowance  Float    @default(0)
+  medicalAllowance Float   @default(0)
+  transportAllowance Float @default(0)
+  otherAllowances Float    @default(0)
+  providentFund   Float    @default(0)
+  taxRate         Float    @default(0)
+  otherDeductions Float    @default(0)
+  bonusPerDayPercent Float @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model MonthlyPayroll {
+  id            String   @id @default(cuid())
+  month         Int
+  year          Int
+  status        String   @default("draft")
+  totalGross    Float    @default(0)
+  totalDeductions Float  @default(0)
+  totalNet      Float    @default(0)
+  employeeCount Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  records       SalaryRecord[]
+
+  @@unique([month, year])
+}
+
+model SalaryRecord {
+  id              String   @id @default(cuid())
+  employeeId      String
+  employee        Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  payrollId       String?
+  payroll         MonthlyPayroll? @relation(fields: [payrollId], references: [id], onDelete: SetNull)
+  month           Int
+  year            Int
+  workingDays     Int
+  presentDays     Int
+  absentDays      Int
+  allowedLeaves   Int      @default(0)
+  lateDays        Int      @default(0)
+  basicSalary     Float
+  perDaySalary    Float
+  grossSalary     Float
+  leaveDeduction  Float    @default(0)
+  lateDeduction   Float    @default(0)
+  bonus           Float    @default(0)
+  houseAllowance  Float    @default(0)
+  medicalAllowance Float   @default(0)
+  transportAllowance Float @default(0)
+  otherAllowances Float    @default(0)
+  totalAllowances Float    @default(0)
+  providentFund   Float    @default(0)
+  taxDeduction    Float    @default(0)
+  advanceDeduction Float   @default(0)
+  securityDeduction Float  @default(0)
+  otherDeductions Float    @default(0)
+  totalDeductions Float    @default(0)
+  netSalary       Float
+  payStatus       String   @default("pending")
+  payDate         DateTime?
+  remarks         String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([employeeId, month, year])
+}
