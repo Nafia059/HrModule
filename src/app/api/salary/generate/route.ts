@@ -2,15 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 export async function POST(request: NextRequest) {
+  if (!prisma) {
+    return NextResponse.json({ error: "Database not connected. Please add DATABASE_URL." }, { status: 503 });
+  }
   try {
     const body = await request.json();
     const { month, year, attendance } = body;
 
     if (!month || !year) {
-      return NextResponse.json(
-        { error: "Month and year are required" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Month and year are required" }, { status: 400 });
     }
 
     const existingPayroll = await prisma.monthlyPayroll.findUnique({
@@ -18,10 +18,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (existingPayroll && existingPayroll.status === "finalized") {
-      return NextResponse.json(
-        { error: "This payroll has already been finalized" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "This payroll has already been finalized" }, { status: 400 });
     }
 
     const employees = await prisma.employee.findMany({
@@ -50,16 +47,11 @@ export async function POST(request: NextRequest) {
       const perDaySalary = config.perDaySalary;
 
       const basicForMonth = perDaySalary * workingDays;
-
       const leaveDeduction = actualAbsent * perDaySalary;
-
       const lateDeduction = lateDays * (perDaySalary * 0.5);
 
       const totalAllowances =
-        config.houseAllowance +
-        config.medicalAllowance +
-        config.transportAllowance +
-        config.otherAllowances;
+        config.houseAllowance + config.medicalAllowance + config.transportAllowance + config.otherAllowances;
 
       const grossSalary = basicForMonth + totalAllowances;
 
@@ -68,17 +60,9 @@ export async function POST(request: NextRequest) {
         bonus = perDaySalary * workingDays * (config.bonusPerDayPercent / 100);
       }
 
-      const taxDeduction = config.taxRate > 0
-        ? (basicForMonth * config.taxRate) / 100
-        : 0;
+      const taxDeduction = config.taxRate > 0 ? (basicForMonth * config.taxRate) / 100 : 0;
 
-      const totalDeduction =
-        leaveDeduction +
-        lateDeduction +
-        config.providentFund +
-        taxDeduction +
-        config.otherDeductions;
-
+      const totalDeduction = leaveDeduction + lateDeduction + config.providentFund + taxDeduction + config.otherDeductions;
       const netSalary = grossSalary + bonus - totalDeduction;
 
       totalGross += grossSalary;
@@ -88,88 +72,33 @@ export async function POST(request: NextRequest) {
       const record = await prisma.salaryRecord.upsert({
         where: { employeeId_month_year: { employeeId: emp.id, month, year } },
         update: {
-          workingDays,
-          presentDays,
-          absentDays: actualAbsent,
-          allowedLeaves,
-          lateDays,
-          basicSalary: config.basicSalary,
-          perDaySalary,
-          grossSalary,
-          leaveDeduction,
-          lateDeduction,
-          bonus,
-          houseAllowance: config.houseAllowance,
-          medicalAllowance: config.medicalAllowance,
-          transportAllowance: config.transportAllowance,
-          otherAllowances: config.otherAllowances,
-          totalAllowances,
-          providentFund: config.providentFund,
-          taxDeduction,
-          advanceDeduction: 0,
-          securityDeduction: 0,
-          otherDeductions: config.otherDeductions,
-          totalDeductions,
-          netSalary,
-          payStatus: "pending",
+          workingDays, presentDays, absentDays: actualAbsent, allowedLeaves, lateDays,
+          basicSalary: config.basicSalary, perDaySalary, grossSalary, leaveDeduction, lateDeduction, bonus,
+          houseAllowance: config.houseAllowance, medicalAllowance: config.medicalAllowance,
+          transportAllowance: config.transportAllowance, otherAllowances: config.otherAllowances, totalAllowances,
+          providentFund: config.providentFund, taxDeduction, advanceDeduction: 0, securityDeduction: 0,
+          otherDeductions: config.otherDeductions, totalDeductions, netSalary, payStatus: "pending",
         },
         create: {
-          employeeId: emp.id,
-          month,
-          year,
-          workingDays,
-          presentDays,
-          absentDays: actualAbsent,
-          allowedLeaves,
-          lateDays,
-          basicSalary: config.basicSalary,
-          perDaySalary,
-          grossSalary,
-          leaveDeduction,
-          lateDeduction,
-          bonus,
-          houseAllowance: config.houseAllowance,
-          medicalAllowance: config.medicalAllowance,
-          transportAllowance: config.transportAllowance,
-          otherAllowances: config.otherAllowances,
-          totalAllowances,
-          providentFund: config.providentFund,
-          taxDeduction,
-          advanceDeduction: 0,
-          securityDeduction: 0,
-          otherDeductions: config.otherDeductions,
-          totalDeductions,
-          netSalary,
-          payStatus: "pending",
+          employeeId: emp.id, month, year, workingDays, presentDays, absentDays: actualAbsent, allowedLeaves, lateDays,
+          basicSalary: config.basicSalary, perDaySalary, grossSalary, leaveDeduction, lateDeduction, bonus,
+          houseAllowance: config.houseAllowance, medicalAllowance: config.medicalAllowance,
+          transportAllowance: config.transportAllowance, otherAllowances: config.otherAllowances, totalAllowances,
+          providentFund: config.providentFund, taxDeduction, advanceDeduction: 0, securityDeduction: 0,
+          otherDeductions: config.otherDeductions, totalDeductions, netSalary, payStatus: "pending",
         },
       });
 
       results.push({
         ...record,
-        employee: {
-          employeeId: emp.employeeId,
-          fullName: emp.fullName,
-          designation: emp.designation,
-        },
+        employee: { employeeId: emp.employeeId, fullName: emp.fullName, designation: emp.designation },
       });
     }
 
     const payroll = await prisma.monthlyPayroll.upsert({
       where: { month_year: { month, year } },
-      update: {
-        totalGross,
-        totalDeductions,
-        totalNet,
-        employeeCount: results.length,
-      },
-      create: {
-        month,
-        year,
-        totalGross,
-        totalDeductions,
-        totalNet,
-        employeeCount: results.length,
-      },
+      update: { totalGross, totalDeductions, totalNet, employeeCount: results.length },
+      create: { month, year, totalGross, totalDeductions, totalNet, employeeCount: results.length },
     });
 
     for (const result of results) {
@@ -182,23 +111,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       payroll,
       records: results,
-      summary: {
-        employeeCount: results.length,
-        totalGross,
-        totalDeductions,
-        totalNet,
-      },
+      summary: { employeeCount: results.length, totalGross, totalDeductions, totalNet },
     });
   } catch (error) {
     console.error("Error generating salary:", error);
-    return NextResponse.json(
-      { error: "Failed to generate salary" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to generate salary" }, { status: 500 });
   }
 }
 
 export async function GET(request: NextRequest) {
+  if (!prisma) {
+    return NextResponse.json([]);
+  }
   try {
     const { searchParams } = new URL(request.url);
     const month = parseInt(searchParams.get("month") || "0");
@@ -224,9 +148,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ payroll, records });
   } catch (error) {
     console.error("Error fetching salary records:", error);
-    return NextResponse.json(
-      { error: "Failed to fetch salary records" },
-      { status: 500 }
-    );
+    return NextResponse.json([]);
   }
 }

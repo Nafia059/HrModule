@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(request: NextRequest) {
+  if (!prisma) {
+    return NextResponse.json([]);
+  }
   try {
     const { searchParams } = new URL(request.url);
     const employeeId = searchParams.get("employeeId");
@@ -22,17 +25,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(configs);
   } catch (error) {
     console.error("Error fetching salary configs:", error);
-    return NextResponse.json(
-      { error: "Failed to fetch salary configs" },
-      { status: 500 }
-    );
+    return NextResponse.json([]);
   }
 }
 
 export async function POST(request: NextRequest) {
+  if (!prisma) {
+    return NextResponse.json({ error: "Database not connected" }, { status: 503 });
+  }
   try {
     const body = await request.json();
-
     const perDay = body.basicSalary / (body.workingDaysPerMonth || 26);
 
     const config = await prisma.salaryConfig.upsert({
@@ -69,18 +71,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(config);
   } catch (error) {
     console.error("Error saving salary config:", error);
-    return NextResponse.json(
-      { error: "Failed to save salary config" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to save salary config" }, { status: 500 });
   }
 }
 
 export async function PUT(request: NextRequest) {
+  if (!prisma) {
+    return NextResponse.json({ error: "Database not connected" }, { status: 503 });
+  }
   try {
     const body = await request.json();
     const { id, ...data } = body;
-
     const perDay = data.basicSalary / (data.workingDaysPerMonth || 26);
 
     const config = await prisma.salaryConfig.update({
@@ -103,9 +104,6 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json(config);
   } catch (error) {
     console.error("Error updating salary config:", error);
-    return NextResponse.json(
-      { error: "Failed to update salary config" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to update salary config" }, { status: 500 });
   }
 }

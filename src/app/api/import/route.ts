@@ -2,18 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 export async function POST(request: NextRequest) {
+  if (!prisma) {
+    return NextResponse.json({ error: "Database not connected" }, { status: 503 });
+  }
   try {
     const body = await request.json();
     const { employees } = body;
 
     if (!employees || !Array.isArray(employees)) {
-      return NextResponse.json(
-        { error: "Employees array is required" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Employees array is required" }, { status: 400 });
     }
 
-    const results = [];
     let created = 0;
     let updated = 0;
     let errors = 0;
@@ -40,9 +39,7 @@ export async function POST(request: NextRequest) {
           });
           updated++;
         } else {
-          const lastEmployee = await prisma.employee.findFirst({
-            orderBy: { employeeId: "desc" },
-          });
+          const lastEmployee = await prisma.employee.findFirst({ orderBy: { employeeId: "desc" } });
           let nextId = "EMP001";
           if (lastEmployee) {
             const num = parseInt(lastEmployee.employeeId.replace("EMP", "")) + 1;
@@ -76,28 +73,19 @@ export async function POST(request: NextRequest) {
               },
             });
           }
-
           created++;
-          results.push({ employeeId: nextId, name: emp.fullName, status: "created" });
         }
       } catch {
         errors++;
-        results.push({ name: emp.fullName, status: "error" });
       }
     }
 
     return NextResponse.json({
       message: `Import complete: ${created} created, ${updated} updated, ${errors} errors`,
-      created,
-      updated,
-      errors,
-      results,
+      created, updated, errors,
     });
   } catch (error) {
     console.error("Error importing employees:", error);
-    return NextResponse.json(
-      { error: "Failed to import employees" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to import employees" }, { status: 500 });
   }
 }

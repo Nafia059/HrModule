@@ -5,6 +5,9 @@ export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!prisma) {
+    return NextResponse.json({ error: "Database not connected" }, { status: 503 });
+  }
   try {
     const { id } = await params;
     const employee = await prisma.employee.findUnique({
@@ -19,10 +22,7 @@ export async function GET(
     return NextResponse.json(employee);
   } catch (error) {
     console.error("Error fetching employee:", error);
-    return NextResponse.json(
-      { error: "Failed to fetch employee" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to fetch employee" }, { status: 500 });
   }
 }
 
@@ -30,6 +30,9 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!prisma) {
+    return NextResponse.json({ error: "Database not connected" }, { status: 503 });
+  }
   try {
     const { id } = await params;
     const body = await request.json();
@@ -91,10 +94,7 @@ export async function PUT(
     return NextResponse.json(employee);
   } catch (error) {
     console.error("Error updating employee:", error);
-    return NextResponse.json(
-      { error: "Failed to update employee" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to update employee" }, { status: 500 });
   }
 }
 
@@ -102,15 +102,15 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!prisma) {
+    return NextResponse.json({ error: "Database not connected" }, { status: 503 });
+  }
   try {
     const { id } = await params;
     await prisma.employee.delete({ where: { id } });
     return NextResponse.json({ message: "Employee deleted" });
   } catch (error) {
     console.error("Error deleting employee:", error);
-    return NextResponse.json(
-      { error: "Failed to delete employee" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to delete employee" }, { status: 500 });
   }
 }

@@ -2,11 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(request: NextRequest) {
+  if (!prisma) {
+    return NextResponse.json([]);
+  }
   try {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search") || "";
     const department = searchParams.get("department") || "";
-    const active = searchParams.get("active");
 
     const where: Record<string, unknown> = {};
 
@@ -22,10 +24,6 @@ export async function GET(request: NextRequest) {
       where.department = department;
     }
 
-    if (active !== null && active !== undefined) {
-      where.isActive = active === "true";
-    }
-
     const employees = await prisma.employee.findMany({
       where,
       include: { salaryConfig: true },
@@ -35,14 +33,14 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(employees);
   } catch (error) {
     console.error("Error fetching employees:", error);
-    return NextResponse.json(
-      { error: "Failed to fetch employees" },
-      { status: 500 }
-    );
+    return NextResponse.json([]);
   }
 }
 
 export async function POST(request: NextRequest) {
+  if (!prisma) {
+    return NextResponse.json({ error: "Database not connected" }, { status: 503 });
+  }
   try {
     const body = await request.json();
 
